@@ -12,8 +12,8 @@ class ErrorCode(Enum):
     TOKEN_EXPIRED = ("AUTH_4002", HTTPStatus.UNAUTHORIZED, "token has expired")
     TOKEN_INVALID = ("AUTH_4003", HTTPStatus.UNAUTHORIZED, "invalid token")
     PASSWORD_TOO_LONG = ("AUTH_4004", HTTPStatus.CONTENT_TOO_LARGE, "password is too long to accept")
-    def __init__(self, code: str, httpt_status: HTTPStatus, message: str):
+    def __init__(self, code: str, http_status: HTTPStatus, message: str):
         self.code = code
-        self.httpt_status = httpt_status
+        self.http_status = http_status
         self.message = message
         
