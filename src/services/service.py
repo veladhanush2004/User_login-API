@@ -1,8 +1,7 @@
 import logging
 from datetime import datetime, timedelta, timezone
-
 import bcrypt
-import jwt  
+import jwt
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from src.repositories.repository import UserRepository
@@ -15,6 +14,8 @@ from src.utils.custom_exception import (
     PasswordTooLongException,
     UserInactiveException,
     UsernameAlreadyExistsException,
+    InvalidTokenException,
+    TokenExpiredException
 )
 
 logger = logging.getLogger(__name__)
@@ -27,8 +28,6 @@ _DUMMY_HASH = bcrypt.hashpw(b"dummy-password", bcrypt.gensalt()).decode("utf-8")
 class UserService:
     def __init__(self, repository: UserRepository):
         self.repository = repository
-
-    # ---------- public methods (called by router) ----------
     def register(self, data: RegisterRequest) -> dict:
         if self._exceeds_bcrypt_limit(data.password):
             raise PasswordTooLongException()
@@ -87,10 +86,7 @@ class UserService:
             "success": True,
             "message": "user logged in successfully",
             "access_token": self._create_access_token(user),
-            "token_type": "bearer",
         }
-
-    # ---------- private helpers ----------
     def _ensure_unique(self, username: str, email: str) -> None:
         try:
             if self.repository.get_by_username(username):
@@ -100,7 +96,35 @@ class UserService:
         except SQLAlchemyError:
             logger.exception("failed to check existing user")
             raise DatabaseException()
+        
+    def get_current_user(self, token: str) -> dict:
+        payload = self._decode_token(token)
 
+        user_id = payload.get("sub")
+        if not user_id or not str(user_id).isdigit():
+            raise InvalidTokenException()
+
+        try:
+            user = self.repository.get_by_id(int(user_id))
+        except SQLAlchemyError:
+            logger.exception("failed to fetch user for token")
+            raise DatabaseException()
+
+        if not user:
+            raise InvalidTokenException()
+        if not user.is_active:
+            raise UserInactiveException()
+
+        return {
+            "success": True,
+            "user": {
+                "user_id": user.user_id,
+                "username": user.username,
+                "email": user.email,
+                "created_at": user.created_at,
+            },
+        }
+    
     @staticmethod
     def _normalize_email(email: str) -> str:
         return email.strip().lower()
@@ -127,3 +151,15 @@ class UserService:
             "exp": now + timedelta(minutes=settings.access_token_expire_minutes),
         }
         return jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
+    @staticmethod
+    def _decode_token(token: str) -> dict:
+        try:
+            return jwt.decode(
+                token,
+                settings.jwt_secret_key,
+                algorithms=[settings.jwt_algorithm], 
+            )
+        except jwt.ExpiredSignatureError:
+            raise TokenExpiredException()
+        except jwt.InvalidTokenError:
+            raise InvalidTokenException()

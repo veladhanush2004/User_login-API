@@ -52,3 +52,10 @@ class InvalidTokenException(AppException):
 class PasswordTooLongException(AppException):
     def __init__(self):
         super().__init__(ErrorCode.PASSWORD_TOO_LONG)
+
+class InvalidTokenException(AppException):
+    def __init__(self):
+        super().__init__(ErrorCode.INVALIDTOKEN_TOKENEXCEPTION)
+class TokenExpiredException(AppException):
+    def __init__(self):
+        super().__init__(ErrorCode.TOKEN_EXPIRED_EXCEPTION)

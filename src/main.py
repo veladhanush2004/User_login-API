@@ -7,6 +7,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from src.routers.router import router
 from src.utils.custom_exception import AppException
 from src.utils.error_codes import ErrorCode
+from fastapi.middleware.cors import CORSMiddleware
 
 logging.basicConfig(
     level=logging.INFO,
@@ -18,6 +19,14 @@ app = FastAPI(
     title="User Login API",
     description="Register and login with JWT authentication",
     version="1.0.0",
+)
+
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 def _error_response(error_code: ErrorCode, message: str | None = None, details=None) -> JSONResponse:

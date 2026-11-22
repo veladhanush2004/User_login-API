@@ -1,6 +1,5 @@
 from enum import Enum
 from http import HTTPStatus
-
 class ErrorCode(Enum):
     USER_ALREADY_EXISTS = ("USR_001", HTTPStatus.CONFLICT, "user already exists")
     EMAIL_ALREADY_EXISTS = ("USR_002", HTTPStatus.CONFLICT, "email already exists")
@@ -12,6 +11,8 @@ class ErrorCode(Enum):
     TOKEN_EXPIRED = ("AUTH_4002", HTTPStatus.UNAUTHORIZED, "token has expired")
     TOKEN_INVALID = ("AUTH_4003", HTTPStatus.UNAUTHORIZED, "invalid token")
     PASSWORD_TOO_LONG = ("AUTH_4004", HTTPStatus.CONTENT_TOO_LARGE, "password is too long to accept")
+    INVALIDTOKEN_TOKENEXCEPTION = ("AUTH_4005", HTTPStatus.UNAUTHORIZED, "token is invalid")
+    TOKEN_EXPIRED_EXCEPTION = ("AUTH_4006", HTTPStatus.UNAUTHORIZED, "token is expired")
     def __init__(self, code: str, http_status: HTTPStatus, message: str):
         self.code = code
         self.http_status = http_status

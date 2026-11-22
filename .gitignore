@@ -38,3 +38,14 @@ dist/
 # Type checking
 .mypy_cache/
 .ruff_cache/
+
+# React / Node dependencies
+node_modules/
+Frontend/node_modules/
+
+# Frontend build output
+Frontend/dist/
+Frontend/build/
+
+# Vite cache
+Frontend/.vite/

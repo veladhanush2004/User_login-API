@@ -1,5 +1,5 @@
 from pydantic import BaseModel, EmailStr, Field
-
+from datetime import datetime
 USERNAME_PATTERN = r"^[A-Za-z0-9_]+$"
 
 
@@ -23,4 +23,12 @@ class LoginResponse(BaseModel):
     success: bool = True
     message: str = "user logged in successfully"
     access_token: str
-    token_type: str = "bearer"
+    
+class UserResponse(BaseModel):
+    user_id: int
+    username: str
+    email: EmailStr
+    created_at: datetime | None = None
+class MeResponse(BaseModel):
+    success: bool = True
+    user: UserResponse

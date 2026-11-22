@@ -13,7 +13,6 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-
 def check_connection() -> None:
     """Fail early with a clear message if the database is unreachable."""
     try:

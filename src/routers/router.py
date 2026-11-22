@@ -1,6 +1,7 @@
 import logging
 
 from fastapi import APIRouter, Depends, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -9,11 +10,12 @@ from src.repositories.repository import UserRepository
 from src.models.models import (
     LoginRequest,
     LoginResponse,
+    MeResponse,
     RegisterRequest,
     RegisterResponse,
 )
 from src.services.service import UserService
-from src.utils.custom_exception import AppException, DatabaseException
+from src.utils.custom_exception import AppException, DatabaseException, InvalidTokenException
 from src.utils.error_codes import ErrorCode
 
 logger = logging.getLogger(__name__)
@@ -23,6 +25,16 @@ router = APIRouter(prefix="/api/v1/users", tags=["users"])
 
 def get_service(db: Session = Depends(get_db)) -> UserService:
     return UserService(UserRepository(db))
+
+bearer_scheme = HTTPBearer(auto_error=False)
+
+
+def get_token(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+) -> str:
+    if credentials is None:
+        raise InvalidTokenException()
+    return credentials.credentials
 
 
 @router.post(
@@ -68,4 +80,25 @@ def login(
         raise DatabaseException()
     except Exception:
         logger.exception("unexpected error in login")
+        raise AppException(ErrorCode.INTERNAL_SERVER_ERROR)
+@router.get(
+    "/me",
+    response_model=MeResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Get the logged-in user (requires Bearer token)",
+)
+
+def me(
+    token: str = Depends(get_token),
+    service: UserService = Depends(get_service),
+) -> MeResponse:
+    try:
+        return service.get_current_user(token)
+    except AppException:
+        raise
+    except SQLAlchemyError:
+        logger.exception("database error in me")
+        raise DatabaseException()
+    except Exception:
+        logger.exception("unexpected error in me")
         raise AppException(ErrorCode.INTERNAL_SERVER_ERROR)

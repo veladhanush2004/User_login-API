@@ -23,6 +23,9 @@ class UserRepository:
     def get_by_username_or_email(self, username: str, email: str) -> User | None:
         stmt = select(User).where(or_(User.username == username, User.email == email))
         return self.db.scalars(stmt).first()
+    
+    def get_by_id(self, user_id: int) -> User | None:
+        return self.db.get(User, user_id)
 
     def create_user(self, username: str, email: str, password: str) -> User:
         user = User(username=username, email=email, password=password)
