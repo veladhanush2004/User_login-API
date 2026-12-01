@@ -1,12 +1,16 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { loginUser } from "../api";
+import { hashPassword } from "../hashPassword";
 
 export default function Login() {
-  const [form, setForm] = useState({ identifier: "", password: "" });
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
+  const location = useLocation();
   const navigate = useNavigate();
+
+  const [form, setForm] = useState({ identifier: "", password: "" });
+  // Home redirects here with a message such as "token has expired"
+  const [error, setError] = useState(location.state?.message || "");
+  const [loading, setLoading] = useState(false);
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -18,11 +22,15 @@ export default function Login() {
     setLoading(true);
 
     try {
-      const data = await loginUser(form);
-      localStorage.setItem("access_token", data.access_token); // keep the JWT
+      const passwordHash = await hashPassword(form.password);
+      // Build the payload by hand so the raw password can never be in it.
+      await loginUser({
+        identifier: form.identifier,
+        password_hash: passwordHash,
+      }); // server sets the cookie
       navigate("/home");
     } catch (err) {
-      setError(err.message); // e.g. "invalid username or password"
+      setError(err.message); // e.g. "invalid credentials"
     } finally {
       setLoading(false);
     }

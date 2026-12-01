@@ -1,15 +1,15 @@
-const BASE_URL = "http://127.0.0.1:8000/api/v1/users";
+const BASE_URL = "/api/v1/users";
 
-async function request(path, { method = "GET", body, token } = {}) {
+async function request(path, { method = "GET", body } = {}) {
   const headers = {};
   if (body) headers["Content-Type"] = "application/json";
-  if (token) headers["Authorization"] = `Bearer ${token}`; // <-- the key line
 
   let response;
   try {
     response = await fetch(`${BASE_URL}${path}`, {
       method,
       headers,
+      credentials: "include", // send and receive the HttpOnly auth cookie
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch {
@@ -30,7 +30,7 @@ async function request(path, { method = "GET", body, token } = {}) {
 
   return data;
 }
-
 export const registerUser = (form) => request("/register", { method: "POST", body: form });
 export const loginUser = (form) => request("/login", { method: "POST", body: form });
-export const getMe = (token) => request("/me", { token });
+export const logoutUser = () => request("/logout", { method: "POST" });
+export const getMe = () => request("/me");

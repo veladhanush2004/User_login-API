@@ -1,40 +1,40 @@
 import logging
 
-from fastapi import APIRouter, Depends, status
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy.exc import SQLAlchemyError
+from fastapi import APIRouter, Cookie, Depends, Response, status
 from sqlalchemy.orm import Session
 
-from src.repositories.database import get_db
-from src.repositories.repository import UserRepository
 from src.models.models import (
     LoginRequest,
     LoginResponse,
+    LogoutResponse,
     MeResponse,
     RegisterRequest,
     RegisterResponse,
 )
+from src.repositories.database import get_db
+from src.repositories.repository import UserRepository
 from src.services.service import UserService
-from src.utils.custom_exception import AppException, DatabaseException, InvalidTokenException
-from src.utils.error_codes import ErrorCode
+from src.settings import settings
+from src.utils.custom_exception import NotAuthenticatedException
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/users", tags=["users"])
 
+# Errors are turned into JSON by the global handlers in main.py,
+# so the routes do not need their own try/except blocks.
+
 
 def get_service(db: Session = Depends(get_db)) -> UserService:
     return UserService(UserRepository(db))
 
-bearer_scheme = HTTPBearer(auto_error=False)
-
 
 def get_token(
-    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    token: str | None = Cookie(default=None, alias=settings.cookie_name),
 ) -> str:
-    if credentials is None:
-        raise InvalidTokenException()
-    return credentials.credentials
+    if not token:
+        raise NotAuthenticatedException()
+    return token
 
 
 @router.post(
@@ -47,17 +47,8 @@ def register(
     data: RegisterRequest,
     service: UserService = Depends(get_service),
 ) -> RegisterResponse:
-    try:
-        return service.register(data)
-    except AppException:
-        # Known application errors (duplicate user, password too long, ...)
-        raise
-    except SQLAlchemyError:
-        logger.exception("database error in register")
-        raise DatabaseException()
-    except Exception:
-        logger.exception("unexpected error in register")
-        raise AppException(ErrorCode.INTERNAL_SERVER_ERROR)
+    service.register(data)
+    return RegisterResponse()
 
 
 @router.post(
@@ -68,37 +59,47 @@ def register(
 )
 def login(
     data: LoginRequest,
+    response: Response,
     service: UserService = Depends(get_service),
 ) -> LoginResponse:
-    try:
-        return service.login(data)
-    except AppException:
-        # Known application errors (invalid credentials, inactive user, ...)
-        raise
-    except SQLAlchemyError:
-        logger.exception("database error in login")
-        raise DatabaseException()
-    except Exception:
-        logger.exception("unexpected error in login")
-        raise AppException(ErrorCode.INTERNAL_SERVER_ERROR)
+    token = service.login(data)
+    response.set_cookie(
+        key=settings.cookie_name,
+        value=token,
+        max_age=settings.access_token_expire_minutes * 60,
+        httponly=True,
+        secure=settings.cookie_secure,
+        samesite=settings.cookie_samesite,
+        path="/",
+    )
+    return LoginResponse()
+
+
+@router.post(
+    "/logout",
+    response_model=LogoutResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Logout (clears the auth cookie)",
+)
+def logout(response: Response) -> LogoutResponse:
+    response.delete_cookie(
+        key=settings.cookie_name,
+        path="/",
+        httponly=True,
+        secure=settings.cookie_secure,
+        samesite=settings.cookie_samesite,
+    )
+    return LogoutResponse()
+
+
 @router.get(
     "/me",
     response_model=MeResponse,
     status_code=status.HTTP_200_OK,
-    summary="Get the logged-in user (requires Bearer token)",
+    summary="Get the logged-in user (requires the auth cookie)",
 )
-
 def me(
     token: str = Depends(get_token),
     service: UserService = Depends(get_service),
 ) -> MeResponse:
-    try:
-        return service.get_current_user(token)
-    except AppException:
-        raise
-    except SQLAlchemyError:
-        logger.exception("database error in me")
-        raise DatabaseException()
-    except Exception:
-        logger.exception("unexpected error in me")
-        raise AppException(ErrorCode.INTERNAL_SERVER_ERROR)
+    return service.get_current_user(token)

@@ -1,5 +1,7 @@
 import logging
 from pathlib import Path
+from typing import Literal
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 logger = logging.getLogger(__name__)
@@ -21,6 +23,12 @@ class Settings(BaseSettings):
     jwt_secret_key: str
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
+
+    # Cookie that carries the JWT. HttpOnly means JavaScript can never read it.
+    cookie_name: str = "access_token"
+    cookie_secure: bool = False  # set COOKIE_SECURE=true when served over HTTPS
+    cookie_samesite: Literal["lax", "strict", "none"] = "lax"
+
 
 settings = Settings()
 logger.info("settings loaded successfully")

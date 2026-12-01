@@ -1,41 +1,34 @@
 import { useEffect, useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
-import { getMe } from "../api";
+import { useNavigate } from "react-router-dom";
+import { getMe, logoutUser } from "../api";
 
 export default function Home() {
   const navigate = useNavigate();
-  const token = localStorage.getItem("access_token");
   const [user, setUser] = useState(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!token) return;
-
     const loadUser = async () => {
       try {
-        const data = await getMe(token); // server verifies the token
+        const data = await getMe(); // the browser attaches the cookie
         setUser(data.user);
       } catch (err) {
         if (err.status === 401 || err.status === 403) {
-          // expired, tampered or inactive: clear it and go back to login
-          localStorage.removeItem("access_token");
           navigate("/login", { replace: true, state: { message: err.message } });
         } else {
           setError(err.message);
         }
       }
     };
-
     loadUser();
   }, []);
 
-  if (!token) {
-    return <Navigate to="/login" replace />; // must come after the hooks
-  }
-
-  const handleLogout = () => {
-    localStorage.removeItem("access_token");
-    navigate("/login");
+  const handleLogout = async () => {
+    try {
+      await logoutUser(); // the server clears the cookie
+    } finally {
+      navigate("/login");
+    }
   };
 
   return (
@@ -50,7 +43,7 @@ export default function Home() {
           <>
             <p><strong>User ID:</strong> {user.user_id}</p>
             <p><strong>Email:</strong> {user.email}</p>
-            <p className="token">Verified by the server using your JWT.</p>
+            <p className="token">Verified by the server using a secure cookie.</p>
           </>
         )}
 

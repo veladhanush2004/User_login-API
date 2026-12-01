@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { registerUser } from "../api";
+import { hashPassword } from "../hashPassword";
 
 export default function Register() {
   const [form, setForm] = useState({ username: "", email: "", password: "" });
@@ -17,10 +18,22 @@ export default function Register() {
     e.preventDefault(); // stop the browser from reloading the page
     setError("");
     setSuccess("");
-    setLoading(true);
 
+    // The server only receives a hash, so password rules are checked here.
+    if (form.password.length < 8) {
+      setError("Password must be at least 8 characters");
+      return;
+    }
+
+    setLoading(true);
     try {
-      const data = await registerUser(form);
+      const passwordHash = await hashPassword(form.password);
+      // Build the payload by hand so the raw password can never be in it.
+      const data = await registerUser({
+        username: form.username,
+        email: form.email,
+        password_hash: passwordHash,
+      });
       setSuccess(data.message); // "your credentials have been saved"
       setTimeout(() => navigate("/login"), 1500);
     } catch (err) {
