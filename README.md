@@ -144,10 +144,13 @@ Response `201 Created`:
 Log in with a username or an email.
 
 ```json
-{
-  "identifier": "john_doe",
-  "password": "secret123"
-}
+{identifier: "jeeva08",…}
+identifier
+: 
+"jeeva08"
+password_hash
+: 
+"ab8ba1718c1fddf4c8ad13e08219d8159265d2b0162397a10a6c0ba2f6432480"
 ```
 
 Response `200 OK`:
